@@ -65,9 +65,14 @@ public class MecanumTeleOp extends LinearOpMode {
             Constants.Outtake2nd.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         }
 
-        // Initialize gate servo position to closed (0.14)
+        // Initialize gate servo position to closed (0.11)
         if (Constants.gate != null) {
-            Constants.gate.setPosition(0.1);
+            Constants.gate.setPosition(0.11);
+        }
+
+        // Initialize adjust servo position
+        if (Constants.adjust != null) {
+            Constants.adjust.setPosition(0.34);
         }
 
         waitForStart();
@@ -113,12 +118,12 @@ public class MecanumTeleOp extends LinearOpMode {
                     if (Constants.Outtake != null) Constants.Outtake.setVelocity(shooterIdleVelocity);
                     if (Constants.Outtake2nd != null) Constants.Outtake2nd.setVelocity(shooterIdleVelocity);
 
-                    // Gate defaults to closed position (0.14), or manual open (0.20) if holding right_bumper
+                    // Gate defaults to closed position (0.11), or manual open (0.22) if holding right_bumper
                     if (Constants.gate != null) {
                         if (gamepad1.right_bumper) {
-                            Constants.gate.setPosition(0.15); // manual open
+                            Constants.gate.setPosition(0.22); // manual open
                         } else {
-                            Constants.gate.setPosition(.1); // closed
+                            Constants.gate.setPosition(0.11); // closed
                         }
                     }
                     break;
@@ -130,19 +135,24 @@ public class MecanumTeleOp extends LinearOpMode {
 
                     // Gate stays closed while spooling up
                     if (Constants.gate != null) {
-                        Constants.gate.setPosition(0.10);
+                        Constants.gate.setPosition(0.11);
                     }
 
-                    // Check if current velocity has reached target velocity within +/- 10 TPS tolerance
+                    // Check if current velocity has reached target velocity within +/- 5 TPS tolerance
                     double currentVel = (Constants.Outtake != null) ? Constants.Outtake.getVelocity() : 0.0;
-                    if (Math.abs(currentVel - shooterVelocity) <= 10) {
-                        // Ensure velocity remains stable for at least 0.1 seconds (1/10th of a second)
+                    boolean inTolerance = Math.abs(currentVel - shooterVelocity) <= 5;
+
+                    // Guaranteed minimum 0.1s spool time AND speed within tolerance before opening gate
+                    if (inTolerance) {
                         if (speedTimer.seconds() >= 0.1) {
+                            if (shotsCompleted >= 0 && shotsCompleted < 4) {
+                                shotVelocities[shotsCompleted] = currentVel;
+                            }
                             shootTimer.reset();
                             shootState = ShootState.OPEN_GATE;
                         }
                     } else {
-                        // Reset 0.1s timer if velocity falls out of tolerance
+                        // Velocity out of tolerance, reset 0.1s timer
                         speedTimer.reset();
                     }
                     break;
@@ -152,23 +162,16 @@ public class MecanumTeleOp extends LinearOpMode {
                     if (Constants.Outtake != null) Constants.Outtake.setVelocity(shooterVelocity);
                     if (Constants.Outtake2nd != null) Constants.Outtake2nd.setVelocity(shooterVelocity);
 
-                    // Open gate to position 0.20
+                    // Open gate to position 0.22
                     if (Constants.gate != null) {
-                        Constants.gate.setPosition(.15);
+                        Constants.gate.setPosition(0.22);
                     }
 
-                    // Capture actual real-time motor velocity reported directly from encoder during the shot
-                    if (shotsCompleted >= 0 && shotsCompleted < 4) {
-                        if (Constants.Outtake != null) {
-                            shotVelocities[shotsCompleted] = Constants.Outtake.getVelocity();
-                        }
-                    }
-
-                    // Hold gate open for consistent shot duration (0.15s), then close gate and count shot
+                    // Hold gate open for shot duration (0.15s), then close gate and count shot
                     if (shootTimer.seconds() >= 0.15) {
                         shotsCompleted++;
                         if (Constants.gate != null) {
-                            Constants.gate.setPosition(.1); // close gate
+                            Constants.gate.setPosition(0.11); // close gate
                         }
                         shootTimer.reset();
 
@@ -187,10 +190,10 @@ public class MecanumTeleOp extends LinearOpMode {
 
                     // Gate remains closed to let next element feed into place
                     if (Constants.gate != null) {
-                        Constants.gate.setPosition(.15);
+                        Constants.gate.setPosition(0.11);
                     }
 
-                    // Pause for consistent duration (0.25s) between shots, then verify speed & open gate for next shot
+                    // Pause for consistent duration (0.25s) between shots, then reset speedTimer and verify speed
                     if (shootTimer.seconds() >= 0.25) {
                         speedTimer.reset();
                         shootState = ShootState.SPOOL_UP;
@@ -234,10 +237,6 @@ public class MecanumTeleOp extends LinearOpMode {
             if (Constants.adjust != null && gamepad1.dpad_left) {
                 Constants.adjust.setPosition(0.34);
             }
-            if (Constants.adjust != null && gamepad1.dpad_right) {
-                Constants.adjust.setPosition(0.46);
-            }
-
 
             // Adjust shooter velocity setting with dpad_up and dpad_down
             if (gamepad1.dpad_up && !shooterDebounce) {
@@ -250,13 +249,13 @@ public class MecanumTeleOp extends LinearOpMode {
                 shooterDebounce = false;
             }
 
-            // Telemetry updates - reporting actual measured velocity from encoder during each shot
+            // Telemetry updates
             telemetry.addData("Shoot Sequence State", shootState);
             telemetry.addData("Shots Progress", shootState == ShootState.IDLE ? "IDLE" : (shotsCompleted + " / 4"));
-            telemetry.addData("Shot 1 Actual Vel", shotVelocities[0]);
-            telemetry.addData("Shot 2 Actual Vel", shotVelocities[1]);
-            telemetry.addData("Shot 3 Actual Vel", shotVelocities[2]);
-            telemetry.addData("Shot 4 Actual Vel", shotVelocities[3]);
+            telemetry.addData("Shot 1 Verified Vel", shotVelocities[0]);
+            telemetry.addData("Shot 2 Verified Vel", shotVelocities[1]);
+            telemetry.addData("Shot 3 Verified Vel", shotVelocities[2]);
+            telemetry.addData("Shot 4 Verified Vel", shotVelocities[3]);
             telemetry.addData("Transfer", transferOn ? "ON" : "OFF");
             telemetry.addData("Intake", intakeOn ? "ON" : "OFF");
             telemetry.addData("Target Shooting Velocity", shooterVelocity);
