@@ -26,15 +26,15 @@ public class Botto extends OpMode {
             Transfer = hardwareMap.get(DcMotorEx.class, "Transfer");
             Intake = hardwareMap.get(DcMotorEx.class, "Intake");
             Outtake = hardwareMap.get(DcMotorEx.class, "Outtake");
-            FL = hardwareMap.get(DcMotor.class, "front_left");
-            FR = hardwareMap.get(DcMotor.class, "front_right");
-            BL = hardwareMap.get(DcMotor.class, "back_left");
-            BR = hardwareMap.get(DcMotor.class, "back_right");
+            FL = hardwareMap.get(DcMotorEx.class, "front_left");
+            FR = hardwareMap.get(DcMotorEx.class, "front_right");
+            BL = hardwareMap.get(DcMotorEx.class, "back_left");
+            BR = hardwareMap.get(DcMotorEx.class, "back_right");
         }
         //Direction
         {
-            BL.setDirection(DcMotorSimple.Direction.REVERSE);
-            FL.setDirection(DcMotorSimple.Direction.REVERSE);
+            BL.setDirection(DcMotorEx.Direction.REVERSE);
+            FL.setDirection(DcMotorEx.Direction.REVERSE);
         }
     }
     @Override
