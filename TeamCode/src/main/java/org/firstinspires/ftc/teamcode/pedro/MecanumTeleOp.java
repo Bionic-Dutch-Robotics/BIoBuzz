@@ -14,6 +14,10 @@ public class MecanumTeleOp extends LinearOpMode {
     private final double shooterIdleVelocity = 750;   // Baseline idle velocity (~0.3 power)
     private boolean shooterDebounce = false;
 
+    // Flower ramp servo settings
+    private double flowerrampPosition = 0.50;
+    private boolean flowerrampDebounce = false;
+
     // Automated 4-shot state machine
     private enum ShootState {
         IDLE,
@@ -55,14 +59,14 @@ public class MecanumTeleOp extends LinearOpMode {
         Constants.front_right.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         Constants.back_right.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        // Configure both Outtake motors for velocity control
+        // Master-Slave Outtake configuration: Outtake 1 runs PID Velocity, Outtake 2 follows its power output
         if (Constants.Outtake != null) {
-            Constants.Outtake.setDirection(DcMotorEx.Direction.REVERSE);
+            Constants.Outtake.setDirection(DcMotorEx.Direction.FORWARD);
             Constants.Outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         }
         if (Constants.Outtake2nd != null) {
-            Constants.Outtake2nd.setDirection(DcMotorEx.Direction.REVERSE);
-            Constants.Outtake2nd.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            Constants.Outtake2nd.setDirection(DcMotorEx.Direction.FORWARD);
+            Constants.Outtake2nd.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
 
         // Initialize gate servo position to closed (0.11)
@@ -75,11 +79,17 @@ public class MecanumTeleOp extends LinearOpMode {
             Constants.adjust.setPosition(0.34);
         }
 
+        // Initialize flowerramp servo position
+        if (Constants.flowerramp != null) {
+            Constants.flowerramp.setPosition(flowerrampPosition);
+        }
+
         waitForStart();
 
         if (isStopRequested()) return;
 
         while (opModeIsActive()) {
+            // ================= GAMEPAD 1: All Controls =================
             double y = gamepad1.left_stick_y;
             double x = gamepad1.left_stick_x * 1.1; // Counteract imperfect strafing
             double rx = gamepad1.right_stick_x;
@@ -101,6 +111,22 @@ public class MecanumTeleOp extends LinearOpMode {
             Constants.front_right.setPower(frontRightPower);
             Constants.back_right.setPower(backRightPower);
 
+            // Toggle Intake motor on/off with Gamepad 1 B button (runs at 0.75 speed)
+            if (gamepad1.b && !bDebounce) {
+                intakeOn = !intakeOn;
+                bDebounce = true;
+            } else if (!gamepad1.b) {
+                bDebounce = false;
+            }
+
+            if (Constants.Intake != null) {
+                if (intakeOn) {
+                    Constants.Intake.setPower(0.75);
+                } else {
+                    Constants.Intake.setPower(0);
+                }
+            }
+
             // Shooter Button (gamepad1.y) triggers 4-shot automated sequence
             if (gamepad1.y && !yDebounce && shootState == ShootState.IDLE) {
                 shotsCompleted = 0;
@@ -114,11 +140,10 @@ public class MecanumTeleOp extends LinearOpMode {
             // Automated Shooter & Gate State Machine (4 shots sequence)
             switch (shootState) {
                 case IDLE:
-                    // Outtake motors run continuously at baseline idle velocity (~0.3 speed)
+                    // Master Outtake motor runs baseline idle velocity (~0.3 speed)
                     if (Constants.Outtake != null) Constants.Outtake.setVelocity(shooterIdleVelocity);
-                    if (Constants.Outtake2nd != null) Constants.Outtake2nd.setVelocity(shooterIdleVelocity);
 
-                    // Gate defaults to closed position (0.11), or manual open (0.22) if holding right_bumper
+                    // Gate defaults to closed position (0.11), or manual open (0.22) if holding right_bumper on gamepad1
                     if (Constants.gate != null) {
                         if (gamepad1.right_bumper) {
                             Constants.gate.setPosition(0.22); // manual open
@@ -129,9 +154,8 @@ public class MecanumTeleOp extends LinearOpMode {
                     break;
 
                 case SPOOL_UP:
-                    // Spool up Outtake motors to target shooting velocity (1600 TPS)
+                    // Spool up Master Outtake motor to target shooting velocity (1600 TPS)
                     if (Constants.Outtake != null) Constants.Outtake.setVelocity(shooterVelocity);
-                    if (Constants.Outtake2nd != null) Constants.Outtake2nd.setVelocity(shooterVelocity);
 
                     // Gate stays closed while spooling up
                     if (Constants.gate != null) {
@@ -158,9 +182,8 @@ public class MecanumTeleOp extends LinearOpMode {
                     break;
 
                 case OPEN_GATE:
-                    // Outtake continues running at target shooting velocity
+                    // Master Outtake continues running at target shooting velocity
                     if (Constants.Outtake != null) Constants.Outtake.setVelocity(shooterVelocity);
-                    if (Constants.Outtake2nd != null) Constants.Outtake2nd.setVelocity(shooterVelocity);
 
                     // Open gate to position 0.22
                     if (Constants.gate != null) {
@@ -184,9 +207,8 @@ public class MecanumTeleOp extends LinearOpMode {
                     break;
 
                 case CLOSE_GATE_PAUSE:
-                    // Keep Outtake running at target shooting velocity during pause
+                    // Keep Master Outtake running at target shooting velocity during pause
                     if (Constants.Outtake != null) Constants.Outtake.setVelocity(shooterVelocity);
-                    if (Constants.Outtake2nd != null) Constants.Outtake2nd.setVelocity(shooterVelocity);
 
                     // Gate remains closed to let next element feed into place
                     if (Constants.gate != null) {
@@ -201,7 +223,12 @@ public class MecanumTeleOp extends LinearOpMode {
                     break;
             }
 
-            // Toggle Transfer motor on/off with A button press
+            // Slave Outtake 2nd motor follows Master Outtake motor PID power output
+            if (Constants.Outtake2nd != null && Constants.Outtake != null) {
+                Constants.Outtake2nd.setPower(Constants.Outtake.getPower());
+            }
+
+            // Toggle Transfer motor on/off with Gamepad 1 A button press
             if (gamepad1.a && !aDebounce) {
                 transferOn = !transferOn;
                 aDebounce = true;
@@ -217,36 +244,24 @@ public class MecanumTeleOp extends LinearOpMode {
                 }
             }
 
-            // Toggle Intake motor on/off with B button press (runs at 0.75 speed)
-            if (gamepad1.b && !bDebounce) {
-                intakeOn = !intakeOn;
-                bDebounce = true;
-            } else if (!gamepad1.b) {
-                bDebounce = false;
-            }
-
-            if (Constants.Intake != null) {
-                if (intakeOn) {
-                    Constants.Intake.setPower(0.75);
-                } else {
-                    Constants.Intake.setPower(0);
-                }
-            }
-
-            // Servo adjust control
+            // Servo adjust control (Gamepad 1 Dpad Left)
             if (Constants.adjust != null && gamepad1.dpad_left) {
                 Constants.adjust.setPosition(0.34);
             }
 
-            // Adjust shooter velocity setting with dpad_up and dpad_down
-            if (gamepad1.dpad_up && !shooterDebounce) {
-                shooterVelocity = Math.min(2500, shooterVelocity + 50);
-                shooterDebounce = true;
-            } else if (gamepad1.dpad_down && !shooterDebounce) {
-                shooterVelocity = Math.max(0, shooterVelocity - 50);
-                shooterDebounce = true;
+            // Fine adjustments for flowerramp servo using Gamepad 1 dpad_up and dpad_down
+            if (gamepad1.dpad_up && !flowerrampDebounce) {
+                flowerrampPosition = Math.min(1.0, flowerrampPosition + 0.02);
+                flowerrampDebounce = true;
+            } else if (gamepad1.dpad_down && !flowerrampDebounce) {
+                flowerrampPosition = Math.max(0.0, flowerrampPosition - 0.02);
+                flowerrampDebounce = true;
             } else if (!gamepad1.dpad_up && !gamepad1.dpad_down) {
-                shooterDebounce = false;
+                flowerrampDebounce = false;
+            }
+
+            if (Constants.flowerramp != null) {
+                Constants.flowerramp.setPosition(flowerrampPosition);
             }
 
             // Telemetry updates
@@ -260,16 +275,20 @@ public class MecanumTeleOp extends LinearOpMode {
             telemetry.addData("Intake", intakeOn ? "ON" : "OFF");
             telemetry.addData("Target Shooting Velocity", shooterVelocity);
             if (Constants.Outtake != null) {
-                telemetry.addData("Outtake 1 Velocity", Constants.Outtake.getVelocity());
+                telemetry.addData("Outtake 1 Velocity (Master)", Constants.Outtake.getVelocity());
+                telemetry.addData("Master Power Output", Constants.Outtake.getPower());
             }
             if (Constants.Outtake2nd != null) {
-                telemetry.addData("Outtake 2 Velocity", Constants.Outtake2nd.getVelocity());
+                telemetry.addData("Outtake 2 Velocity (Slave)", Constants.Outtake2nd.getVelocity());
             }
             if (Constants.adjust != null) {
                 telemetry.addData("adjust position", Constants.adjust.getPosition());
             }
             if (Constants.gate != null) {
                 telemetry.addData("Gate Position", Constants.gate.getPosition());
+            }
+            if (Constants.flowerramp != null) {
+                telemetry.addData("Flower Ramp Position", Constants.flowerramp.getPosition());
             }
             telemetry.update();
         }

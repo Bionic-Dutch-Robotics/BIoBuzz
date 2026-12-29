@@ -3,9 +3,11 @@ package org.firstinspires.ftc.teamcode.pedro;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -25,6 +27,11 @@ public class Constants {
     public static DcMotorEx Intake;
     public static Servo adjust;
     public static Servo gate;
+    public static Servo flowerramp;
+    public static Servo gate2nd;
+
+    // Tuned PIDF Coefficients for Master Outtake Motor (P=45.0, F=13.0)
+    public static PIDFCoefficients shooterPIDF = new PIDFCoefficients(45.0, 0.0, 0.0, 13.0);
 
     // ---------------- Drivetrain ----------------
     public static MecanumConfig drivetrainConfig = new MecanumConfig(
@@ -66,6 +73,8 @@ public class Constants {
         try {
             Outtake = h.get(DcMotorEx.class, "Outtake");
             Outtake.setDirection(DcMotorEx.Direction.REVERSE);
+            Outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            Outtake.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, shooterPIDF);
         } catch (Exception e) {
 
         }
@@ -75,6 +84,7 @@ public class Constants {
         } catch (Exception e) {
 
         }
+
         try {
             Intake = h.get(DcMotorEx.class, "Intake");
             Intake.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -85,6 +95,7 @@ public class Constants {
         try {
             Outtake2nd = h.get(DcMotorEx.class, "Outtake2nd");
             Outtake2nd.setDirection(DcMotorEx.Direction.REVERSE);
+            Outtake2nd.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         } catch (Exception e) {
 
         }
@@ -97,6 +108,18 @@ public class Constants {
 
         try {
             gate = h.get(Servo.class, "gate");
+        } catch (Exception e) {
+
+        }
+
+        try {
+            flowerramp = h.get(Servo.class, "flowerramp");
+        } catch (Exception e) {
+
+        }
+
+        try {
+            gate2nd = h.get(Servo.class, "gate2nd");
         } catch (Exception e) {
 
         }
